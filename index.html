@@ -742,6 +742,15 @@ body.locked .status-strip{display:none}
   .disc-controls input{flex:1 1 96px}
 }
 </style>
+<style id="zreport-style">
+/* ===== Day-close Z-report (30 Nov 2026) — dashboard day close ===== */
+.dash-close{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:14px 0 8px}
+.dash-close .btn{min-height:48px}
+.z-warn{display:none;background:var(--amber-soft);border:1px solid var(--line2);border-radius:10px;padding:12px 14px;font-size:14px;font-weight:700;line-height:1.6;margin:0 0 14px}
+.z-warn.show{display:block}
+.z-warn b{color:var(--amber)}
+#zreport-overlay .receipt{font-size:14px}
+</style>
 </head>
 <body class="locked">
 <a class="skip" href="#view-home">Skip to content</a>
@@ -1029,9 +1038,9 @@ body.locked .status-strip{display:none}
       <div class="panel">
         <h3>How customers paid</h3><p class="sub2">Share of today's billed amount</p>
         <div class="pay-split">
-          <div class="pr-row"><span>UPI</span><div class="track"><div class="fill" style="width:52%;background:var(--teal)"></div></div><span id="pay-upi-pct">52%</span></div>
-          <div class="pr-row"><span>Cash</span><div class="track"><div class="fill" style="width:31%;background:var(--brand)"></div></div><span>31%</span></div>
-          <div class="pr-row"><span>Card</span><div class="track"><div class="fill" style="width:17%;background:var(--blue)"></div></div><span>17%</span></div>
+          <div class="pr-row"><span>UPI</span><div class="track"><div class="fill" id="pay-upi-fill" style="width:52%;background:var(--teal)"></div></div><span id="pay-upi-pct">52%</span></div>
+          <div class="pr-row"><span>Cash</span><div class="track"><div class="fill" id="pay-cash-fill" style="width:31%;background:var(--brand)"></div></div><span id="pay-cash-pct">31%</span></div>
+          <div class="pr-row"><span>Card</span><div class="track"><div class="fill" id="pay-card-fill" style="width:17%;background:var(--blue)"></div></div><span id="pay-card-pct">17%</span></div>
         </div>
         <p style="margin-top:14px;font-size:13.5px;color:var(--muted);line-height:1.6">UPI crossed half of all payments this month — keep the QR stand at the counter charged and visible.</p>
       </div>
@@ -1041,6 +1050,10 @@ body.locked .status-strip{display:none}
       </div>
     </div>
     <div class="session-note"><b>Session note:</b> payments you take in the till during this visit add to these totals immediately. Reloading the page resets the day back to the figures above.</div>
+    <div class="dash-close">
+      <button class="btn charge" id="close-day-btn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-receipt"/></svg> Close the day — Z-report</button>
+      <span style="font-size:13.5px;color:var(--muted);font-weight:700;line-height:1.5">Today's totals, GST and payment split — with a check for tables and kitchen tickets still open.</span>
+    </div>
   </div>
 </main>
 
@@ -1214,6 +1227,23 @@ body.locked .status-strip{display:none}
   </div>
 </div>
 
+<!-- ================= DAY-CLOSE Z-REPORT ================= -->
+<div class="overlay" id="zreport-overlay" role="dialog" aria-modal="true" aria-labelledby="zreport-title">
+  <div class="sheet">
+    <div style="display:flex;gap:10px;align-items:flex-start">
+      <div style="flex:1"><h3 id="zreport-title">Day-close report</h3><p class="s-sub">Z-report for today — sales, GST, payment split and anything still open.</p></div>
+      <button class="act-btn x-btn" data-close="zreport-overlay" aria-label="Close day-close report"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <p class="z-warn" id="zreport-warn" role="alert"></p>
+    <div class="receipt" id="zreport-body"></div>
+    <div class="sheet-foot">
+      <button class="btn" id="zreport-download" style="flex:1"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Download Z-report</button>
+      <button class="btn charge" data-close="zreport-overlay" style="flex:1">Done</button>
+    </div>
+    <p class="switch-note">Demo figures: the day started with the lunch and evening services already rung in. Payments you take in this session are added live. Everything resets on reload.</p>
+  </div>
+</div>
+
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -1268,7 +1298,8 @@ var state = {
   ticket: [], orderNo: 1043, kotSent:false, split:1,
   discKind:"none", discPct:0, discFlat:0,
   held: [], gstRate: 5, roundOff: true,
-  sessionSales: 0, sessionOrders: 0
+  sessionSales: 0, sessionOrders: 0,
+  sessionPay: {Cash:0, UPI:0, Card:0}, sessionDisc: 0
 };
 var BASE_SALES = 20240, BASE_ORDERS = 96;
 
@@ -1769,6 +1800,7 @@ $("#confirm-pay").addEventListener("click", function(){
     if(tb){ tb.status="free"; tb.amt=0; tb.mins=0; renderTables(); renderTableSelect(); }
   }
   state.sessionSales+=t.total; state.sessionOrders+=1;
+  state.sessionPay[payMethod]+=t.total; state.sessionDisc+=t.disc;
   state.ticket.forEach(function(l){
     var found=null; topItems.forEach(function(x){ if(x[0].indexOf(l.name.replace(" (Full)",""))===0 || l.name.indexOf(x[0].replace(" (Full)",""))===0) found=x; });
     if(found){ found[1]+=l.qty; found[2]+=l.unit*l.qty; }
@@ -1919,12 +1951,83 @@ function renderDashboard(){
     top.appendChild(d);
   });
   var hb=$("#hourly-body"); hb.innerHTML="";
+  /* Live payment split: day-start split (UPI 52 / Cash 31 / Card 17 of BASE_SALES)
+     plus every payment taken in this session, so the bars move as you bill. */
+  var payBase={UPI:BASE_SALES*0.52, Cash:BASE_SALES*0.31, Card:BASE_SALES*0.17};
+  var payTot={UPI:payBase.UPI+state.sessionPay.UPI, Cash:payBase.Cash+state.sessionPay.Cash, Card:payBase.Card+state.sessionPay.Card};
+  var payAll=payTot.UPI+payTot.Cash+payTot.Card;
+  [["UPI","upi"],["Cash","cash"],["Card","card"]].forEach(function(p){
+    var pct=payAll? Math.round(payTot[p[0]]/payAll*100):0;
+    var f=$("#pay-"+p[1]+"-fill"), s=$("#pay-"+p[1]+"-pct");
+    if(f) f.style.width=pct+"%";
+    if(s) s.textContent=pct+"%";
+  });
   hours.forEach(function(h){
     var tr=document.createElement("tr");
     tr.innerHTML="<td>"+h[0]+"</td><td>"+h[1]+"</td><td>"+INR(h[2])+"</td>";
     hb.appendChild(tr);
   });
 }
+
+/* ---------------- Day-close Z-report (30 Nov 2026) ----------------
+   Totals for the day (day-start figures + this session), GST included in
+   sales at the current rate, payment split by method, and a warning when
+   tables or kitchen tickets are still open — those amounts are not in the
+   totals yet, so the owner settles them before closing. */
+var lastZText="";
+function openZReport(){
+  var sales=BASE_SALES+state.sessionSales, ords=BASE_ORDERS+state.sessionOrders;
+  var gstIncl=sales*state.gstRate/(100+state.gstRate);
+  var payBase={UPI:BASE_SALES*0.52, Cash:BASE_SALES*0.31, Card:BASE_SALES*0.17};
+  var payTot={UPI:payBase.UPI+state.sessionPay.UPI, Cash:payBase.Cash+state.sessionPay.Cash, Card:payBase.Card+state.sessionPay.Card};
+  var top=topItems.slice().sort(function(a,b){return b[1]-a[1];})[0];
+  var openTables=tables.filter(function(t){return t.status!=="free";});
+  var openKots=kitchen.filter(function(k){return k.col!=="served";});
+  var openAmt=0; openTables.forEach(function(t){ openAmt+=t.amt||0; });
+  var warn=$("#zreport-warn");
+  if(openTables.length || openKots.length){
+    warn.innerHTML="<b>Still open before closing:</b> "
+      +(openTables.length? openTables.length+" table"+(openTables.length>1?"s":"")+" ("+openTables.map(function(t){return t.id;}).join(", ")+") holding "+INR(openAmt):"")
+      +(openTables.length&&openKots.length? " · ":"")
+      +(openKots.length? openKots.length+" kitchen ticket"+(openKots.length>1?"s":"")+" not yet served":"")
+      +". Settle these first — the amounts above do not include them yet.";
+    warn.classList.add("show");
+  } else { warn.textContent=""; warn.classList.remove("show"); }
+  var dateStr=new Date().toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+  var name=$("#set-name").value||"Bachelors Point";
+  var rows=[
+    ["Net sales today", INR(sales)],
+    ["Orders today", String(ords)],
+    ["Average bill", INR(sales/ords)],
+    ["Discounts given (this session)", "− "+INR(state.sessionDisc)],
+    ["Gross before discounts (this session)", INR(state.sessionSales+state.sessionDisc)],
+    ["GST included in sales @ "+state.gstRate+"%", INR2(gstIncl)],
+    ["  of which CGST @ "+(state.gstRate/2)+"%", INR2(gstIncl/2)],
+    ["  of which SGST @ "+(state.gstRate/2)+"%", INR2(gstIncl/2)],
+    ["Paid by UPI", INR(payTot.UPI)+" ("+Math.round(payTot.UPI/sales*100)+"%)"],
+    ["Paid by Cash", INR(payTot.Cash)+" ("+Math.round(payTot.Cash/sales*100)+"%)"],
+    ["Paid by Card", INR(payTot.Card)+" ("+Math.round(payTot.Card/sales*100)+"%)"],
+    ["Top item today", top? top[0]+" — "+top[1]+" sold":"—"],
+    ["Tables still open", openTables.length? openTables.length+" ("+INR(openAmt)+" running)":"None"],
+    ["Kitchen tickets still open", String(openKots.length)]
+  ];
+  var html="<div class='rc'><b style='font-size:15px'>"+esc(name.toUpperCase())+"</b><br>Day-close Z-report<br>"+esc(dateStr)+"</div><hr>";
+  rows.forEach(function(r){ html+="<div class='rr'><span>"+esc(r[0])+"</span><span>"+esc(r[1])+"</span></div>"; });
+  html+="<hr><div class='rc'>Demo report — figures reset on reload</div>";
+  $("#zreport-body").innerHTML=html;
+  var lines=[name.toUpperCase(),"Day-close Z-report",dateStr,"--------------------------------"];
+  rows.forEach(function(r){ lines.push(r[0]+"  "+r[1]); });
+  lines.push("--------------------------------","Demo report — figures reset on reload");
+  lastZText=lines.join("\n");
+  showOverlay("zreport-overlay");
+}
+$("#close-day-btn").addEventListener("click", openZReport);
+$("#zreport-download").addEventListener("click", function(){
+  var blob=new Blob([lastZText],{type:"text/plain"});
+  var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="bachelors-point-zreport.txt"; a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); },2000);
+  toast("Z-report downloaded as a text file");
+});
 
 /* ---------------- Inventory ---------------- */
 function invStatus(it){ return it.stock<=0? "out" : (it.stock<=it.thresh? "low":"ok"); }
