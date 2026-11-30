@@ -31,6 +31,7 @@ Zarf build (30 Nov 2026): thin #1C1C1C status strip; flat #FFFFFF cards on #F6F6
   --shadow:0 12px 32px rgba(90,50,10,.12); --shadow-sm:0 1px 2px rgba(90,50,10,.07),0 4px 14px rgba(90,50,10,.06);
   --r-lg:16px; --r-md:12px; --r-sm:8px;
   --ease:cubic-bezier(.22,1,.36,1);
+  --glass-bg:rgba(253,247,237,.72); --glass-border:rgba(43,29,18,.14); --glass-blur:12px;
 }
 @media (prefers-color-scheme: dark){
   :root{
@@ -41,9 +42,11 @@ Zarf build (30 Nov 2026): thin #1C1C1C status strip; flat #FFFFFF cards on #F6F6
     --green:#4ADE80; --green-soft:#052E16; --red:#F87171; --red-soft:#450A0A;
     --amber:#FBBF24; --amber-soft:#451A03; --blue:#60A5FA; --blue-soft:#172554;
     --ring:#2DD4BF;
+    --glass-bg:rgba(27,18,12,.72); --glass-border:rgba(249,238,224,.16);
     --shadow:0 12px 32px rgba(0,0,0,.45); --shadow-sm:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.3);
   }
 }
+@media(max-width:640px){:root{--glass-blur:10px}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;font-family:"Manrope",system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
@@ -68,7 +71,10 @@ img{max-width:100%;display:block}
 .skip:focus-visible{top:0;outline-color:var(--bg)}
 
 /* ---------- Header / nav ---------- */
-header.top{position:sticky;top:0;z-index:60;background:var(--bg);border-bottom:1px solid var(--line)}
+/* ---------- Frosted glass (glass demo, 30 Nov 2026): ticket-paper tint, blur 12px; content scrolling under stays legible ---------- */
+header.top{position:sticky;top:0;z-index:60;background:var(--glass-bg);backdrop-filter:blur(var(--glass-blur)) saturate(140%);-webkit-backdrop-filter:blur(var(--glass-blur)) saturate(140%);border-bottom:1px solid var(--line)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){header.top{background:var(--bg)}.hp{background:var(--surface)}}
+@media (prefers-reduced-transparency:reduce){header.top{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}.hp{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}}
 .top-in{display:flex;align-items:center;gap:14px;padding:10px 0;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:11px;text-decoration:none;color:var(--ink);min-height:48px;border-radius:12px}
 .logo-mark{width:44px;height:44px;border-radius:12px;background:var(--brand);color:var(--on-brand);display:grid;place-items:center;font-family:"Archivo";font-weight:800;font-size:18px;flex:none}
@@ -119,7 +125,7 @@ nav.tabs button .cnt{background:var(--red);color:#fff;font-size:11px;border-radi
 .hero-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
 .hero-points{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:28px}
 .live-line{font-size:13.5px;font-weight:700;color:var(--muted);margin:18px 0 0}
-.hp{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:15px}
+.hp{background:var(--glass-bg);backdrop-filter:blur(var(--glass-blur)) saturate(140%);-webkit-backdrop-filter:blur(var(--glass-blur)) saturate(140%);border:1px solid var(--glass-border);border-radius:var(--r-md);padding:15px;box-shadow:0 4px 16px rgba(90,50,10,.08)}
 .hp b{font-family:"Archivo";font-size:20px;display:block;font-weight:800}
 .hp span{font-size:13px;color:var(--muted);font-weight:700;line-height:1.45;display:block;margin-top:3px}
 .hero-photo{position:relative}
@@ -337,6 +343,14 @@ table.hourly th{text-align:left;color:var(--muted);font-size:12px;text-transform
 table.hourly td{padding:9px 6px;border-bottom:1px solid var(--line);font-weight:700}
 table.hourly td:last-child,table.hourly th:last-child{text-align:right}
 table.hourly tr:last-child td{border-bottom:0}
+/* Recent receipts (run 7): reprint a paid bill from this session */
+.rcpt-list{display:flex;flex-direction:column}
+.rcpt-row{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.rcpt-row:last-child{border-bottom:0}
+.rcpt-meta{flex:1;min-width:0}
+.rcpt-meta b{display:block;font-size:14.5px}
+.rcpt-meta span{font-size:12.5px;color:var(--muted)}
+.rcpt-empty{font-size:14px;color:var(--muted);line-height:1.6;padding:6px 0}
 
 /* ---------- Inventory ---------- */
 .alert-banner{background:var(--red-soft);border:1px solid var(--red);border-radius:var(--r-md);padding:14px 16px;display:flex;gap:12px;align-items:flex-start;margin:16px 0 14px}
@@ -1055,6 +1069,10 @@ body.locked .status-strip{display:none}
       <div class="panel">
         <h3>Hourly detail</h3><p class="sub2">Orders and sales, hour by hour</p>
         <table class="hourly"><thead><tr><th scope="col">Hour</th><th scope="col">Orders</th><th scope="col">Sales</th></tr></thead><tbody id="hourly-body"></tbody></table>
+      </div>
+      <div class="panel">
+        <h3>Recent receipts</h3><p class="sub2">Paid in this session — reprint a bill if a customer asks</p>
+        <div class="rcpt-list" id="recent-receipts"></div>
       </div>
     </div>
     <div class="session-note"><b>Session note:</b> payments you take in the till during this visit add to these totals immediately. Reloading the page resets the day back to the figures above.</div>
@@ -1837,7 +1855,7 @@ $("#kot-btn").addEventListener("click", function(){
 });
 
 /* ---------------- Payment ---------------- */
-var payMethod="Cash", lastReceiptText="", lastPayment=null;
+var payMethod="Cash", lastReceiptText="", lastReceiptFile="bachelors-point-receipt.txt", lastPayment=null, paidReceipts=[];
 function openPay(){
   if(!state.ticket.length){ toast("Ticket is empty"); return; }
   var t=totals();
@@ -1946,10 +1964,41 @@ function buildReceipt(t, tendered, change){
   if(payMethod==="Cash") html+="<div class='rr'><span>Cash / Change</span><span>"+INR(tendered)+" / "+INR(change)+"</span></div>";
   html+="<hr><div class='rc'>Thank you! Visit again</div>";
   $("#receipt").innerHTML=html;
+  lastReceiptFile="bachelors-point-receipt-"+state.orderNo+".txt";
+  paidReceipts.unshift({orderNo:state.orderNo, where:state.orderType==="Dine-in"?(state.table?"Table "+state.table:"Counter"):state.orderType, total:t.total, method:payMethod, time:new Date().toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}), html:html, text:lastReceiptText});
+  if(paidReceipts.length>5) paidReceipts.length=5;
+  renderReceipts();
+}
+/* Recent receipts (run 7): every paid order keeps its receipt for this
+   session, so the counter can reprint a bill when a customer asks. The
+   list is session-only and never touches the live ticket or KOT numbers. */
+function renderReceipts(){
+  var box=$("#recent-receipts"); if(!box) return;
+  if(!paidReceipts.length){ box.innerHTML="<p class='rcpt-empty'>No receipts yet this session. The first order you charge will appear here, and you can reprint its bill from this list.</p>"; return; }
+  box.innerHTML="";
+  paidReceipts.forEach(function(r,i){
+    var row=document.createElement("div"); row.className="rcpt-row";
+    var meta=document.createElement("div"); meta.className="rcpt-meta";
+    var b=document.createElement("b"); b.textContent="Order #"+r.orderNo+" · "+INR(r.total);
+    var s=document.createElement("span"); s.textContent=r.where+" · "+r.method+" · "+r.time;
+    meta.appendChild(b); meta.appendChild(s);
+    var btn=document.createElement("button"); btn.type="button"; btn.className="btn sm"; btn.textContent="Reprint";
+    btn.setAttribute("aria-label","Reprint receipt for order "+r.orderNo);
+    btn.addEventListener("click", function(){ reprintReceipt(i); });
+    row.appendChild(meta); row.appendChild(btn); box.appendChild(row);
+  });
+}
+function reprintReceipt(i){
+  var r=paidReceipts[i]; if(!r) return;
+  lastReceiptText=r.text; lastReceiptFile="bachelors-point-receipt-"+r.orderNo+".txt";
+  $("#receipt").innerHTML=r.html;
+  $("#pay-step").style.display="none"; $("#receipt-step").style.display="block";
+  showOverlay("pay-overlay");
+  toast("Receipt for order #"+r.orderNo+" — download it, or close to continue");
 }
 $("#receipt-download").addEventListener("click", function(){
   var blob=new Blob([lastReceiptText],{type:"text/plain"});
-  var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="bachelors-point-receipt.txt"; a.click();
+  var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=lastReceiptFile; a.click();
   setTimeout(function(){ URL.revokeObjectURL(a.href); },2000);
   toast("Receipt downloaded as a text file");
 });
@@ -2269,7 +2318,7 @@ $all(".overlay").forEach(function(o){
 });
 
 /* ---------------- Init ---------------- */
-renderCats(); renderMenu(); renderSoldOutBar(); renderTableSelect(); renderTicket(); renderTables(); renderKitchen(); renderDashboard(); renderInventory(); updateMenuCount(); tickTimers();
+renderCats(); renderMenu(); renderSoldOutBar(); renderTableSelect(); renderTicket(); renderTables(); renderKitchen(); renderDashboard(); renderInventory(); renderReceipts(); updateMenuCount(); tickTimers();
 </script>
 
 <script>
